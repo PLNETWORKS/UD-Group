@@ -1,0 +1,8 @@
+{
+  "name": "Stephen Chess 3D",
+  "description": "Ajedrez mágico interactivo en 3D en una catedral gótica con piezas de piedra esculpida, capturas cuerpo a cuerpo cinematográficas, físicas de fragmentación de piedra e IA para un jugador.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
