@@ -1,0 +1,358 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalUid(uid) {
+      return uid is string && (uid.size() == 0 || (uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function isValidRoomCode(roomCode) {
+      return roomCode is string
+        && roomCode.size() >= 13
+        && roomCode.size() <= 16
+        && roomCode.matches('^SANTUARIO-[A-Z0-9]{3,6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprint: ChessRoom (Synced with firebase-blueprint.json)
+    // =========================================================================
+    function isValidMoveEntry(m) {
+      return m is map
+        && m.keys().hasAll(['seq', 'color', 'fromR', 'fromC', 'toR', 'toC', 'promotion', 'ts'])
+        && m.keys().hasOnly(['seq', 'color', 'fromR', 'fromC', 'toR', 'toC', 'promotion', 'ts'])
+        && m.seq is int && m.seq >= 1 && m.seq <= 400
+        && m.color is string && m.color.size() == 1 && (m.color == 'w' || m.color == 'b')
+        && m.fromR is int && m.fromR >= 0 && m.fromR <= 7
+        && m.fromC is int && m.fromC >= 0 && m.fromC <= 7
+        && m.toR is int && m.toR >= 0 && m.toR <= 7
+        && m.toC is int && m.toC >= 0 && m.toC <= 7
+        && m.promotion is string && m.promotion.size() <= 10 && m.promotion == 'queen'
+        && m.ts is number && m.ts >= 0;
+    }
+
+    function isValidChessRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'code',
+          'hostUid',
+          'status',
+          'turn',
+          'whiteUid',
+          'blackUid',
+          'whiteConnected',
+          'blackConnected',
+          'whiteDisconnectedAt',
+          'blackDisconnectedAt',
+          'whiteRematch',
+          'blackRematch',
+          'moves',
+          'resetCount',
+          'endReason',
+          'winnerColor',
+          'defeatedColor',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'hostUid',
+          'status',
+          'turn',
+          'whiteUid',
+          'blackUid',
+          'whiteConnected',
+          'blackConnected',
+          'whiteDisconnectedAt',
+          'blackDisconnectedAt',
+          'whiteRematch',
+          'blackRematch',
+          'moves',
+          'resetCount',
+          'endReason',
+          'winnerColor',
+          'defeatedColor',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 13 && data.code.size() <= 16 && data.code == roomCode
+        && isValidId(data.hostUid)
+        && data.status is string && data.status.size() <= 16
+          && (data.status == 'waiting' || data.status == 'playing' || data.status == 'finished')
+        && data.turn is string && data.turn.size() == 1 && (data.turn == 'w' || data.turn == 'b')
+        && isValidOptionalUid(data.whiteUid)
+        && isValidOptionalUid(data.blackUid)
+        && !(data.whiteUid.size() > 0 && data.whiteUid == data.blackUid)
+        && data.whiteConnected is bool
+        && data.blackConnected is bool
+        && data.whiteDisconnectedAt is number && data.whiteDisconnectedAt >= 0
+        && data.blackDisconnectedAt is number && data.blackDisconnectedAt >= 0
+        && data.whiteRematch is bool
+        && data.blackRematch is bool
+        && data.moves is list && data.moves.size() <= 400
+          && (data.moves.size() == 0
+            || (isValidMoveEntry(data.moves[0]) && isValidMoveEntry(data.moves[data.moves.size() - 1])))
+        && data.resetCount is int && data.resetCount >= 0 && data.resetCount <= 500
+        && data.endReason is string && data.endReason.size() <= 20
+          && (data.endReason == ''
+            || data.endReason == 'checkmate'
+            || data.endReason == 'stalemate'
+            || data.endReason == 'draw'
+            || data.endReason == 'resignation'
+            || data.endReason == 'abandonment')
+        && data.winnerColor is string && data.winnerColor.size() <= 2
+          && (data.winnerColor == '' || data.winnerColor == 'w' || data.winnerColor == 'b')
+        && data.defeatedColor is string && data.defeatedColor.size() <= 2
+          && (data.defeatedColor == '' || data.defeatedColor == 'w' || data.defeatedColor == 'b')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInitialCreate(data, roomCode) {
+      return isValidChessRoom(data, roomCode)
+        && data.hostUid == request.auth.uid
+        && data.status == 'waiting'
+        && data.turn == 'w'
+        && data.moves.size() == 0
+        && data.resetCount == 0
+        && data.endReason == ''
+        && data.winnerColor == ''
+        && data.defeatedColor == ''
+        && data.whiteRematch == false
+        && data.blackRematch == false
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (
+          (data.whiteUid == request.auth.uid && data.blackUid == '' && data.whiteConnected == true && data.blackConnected == false)
+          || (data.blackUid == request.auth.uid && data.whiteUid == '' && data.blackConnected == true && data.whiteConnected == false)
+        );
+    }
+
+    function isSeatedPlayer() {
+      return existing().whiteUid == request.auth.uid || existing().blackUid == request.auth.uid;
+    }
+
+    // Action 1: Second player claims the remaining open seat in a waiting room
+    function isJoinOpenSeatAction() {
+      return existing().status == 'waiting'
+        && !isSeatedPlayer()
+        && incoming().status == 'playing'
+        && (
+          (
+            existing().whiteUid == ''
+            && existing().blackUid != ''
+            && incoming().whiteUid == request.auth.uid
+            && incoming().whiteConnected == true
+            && incoming().whiteDisconnectedAt == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteUid', 'whiteConnected', 'whiteDisconnectedAt', 'status', 'updatedAt'])
+          )
+          || (
+            existing().blackUid == ''
+            && existing().whiteUid != ''
+            && incoming().blackUid == request.auth.uid
+            && incoming().blackConnected == true
+            && incoming().blackDisconnectedAt == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackUid', 'blackConnected', 'blackDisconnectedAt', 'status', 'updatedAt'])
+          )
+        );
+    }
+
+    // Action 2: Active turn player appends exactly one validated move (locked once finished)
+    function isPlayMoveAction() {
+      return existing().status == 'playing'
+        && (
+          (existing().turn == 'w' && existing().whiteUid == request.auth.uid && incoming().turn == 'b')
+          || (existing().turn == 'b' && existing().blackUid == request.auth.uid && incoming().turn == 'w')
+        )
+        && incoming().moves.size() == existing().moves.size() + 1
+        && incoming().moves[incoming().moves.size() - 1].color == existing().turn
+        && incoming().moves[incoming().moves.size() - 1].seq == existing().moves.size() + 1
+        && (
+          (incoming().status == 'playing' && incoming().endReason == '' && incoming().winnerColor == '' && incoming().defeatedColor == '')
+          || (incoming().status == 'finished' && incoming().endReason == 'checkmate' && incoming().winnerColor == existing().turn && incoming().defeatedColor == incoming().turn)
+          || (incoming().status == 'finished' && (incoming().endReason == 'stalemate' || incoming().endReason == 'draw') && incoming().winnerColor == '' && incoming().defeatedColor == '')
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['moves', 'turn', 'status', 'endReason', 'winnerColor', 'defeatedColor', 'updatedAt']);
+    }
+
+    // Action 3: Seated player resigns their own side during an active match
+    function isResignAction() {
+      return existing().status == 'playing'
+        && incoming().status == 'finished'
+        && incoming().endReason == 'resignation'
+        && (
+          (existing().whiteUid == request.auth.uid && incoming().defeatedColor == 'w' && incoming().winnerColor == 'b')
+          || (existing().blackUid == request.auth.uid && incoming().defeatedColor == 'b' && incoming().winnerColor == 'w')
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endReason', 'winnerColor', 'defeatedColor', 'updatedAt']);
+    }
+
+    // Action 4: Seated player updates own connection presence or explicitly leaves an active match
+    function isSelfPresenceOrLeaveAction() {
+      return isSeatedPlayer()
+        && (
+          (
+            existing().whiteUid == request.auth.uid
+            && ((incoming().whiteConnected == true && incoming().whiteDisconnectedAt == 0)
+              || (incoming().whiteConnected == false && incoming().whiteDisconnectedAt > 0))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteConnected', 'whiteDisconnectedAt', 'updatedAt'])
+          )
+          || (
+            existing().blackUid == request.auth.uid
+            && ((incoming().blackConnected == true && incoming().blackDisconnectedAt == 0)
+              || (incoming().blackConnected == false && incoming().blackDisconnectedAt > 0))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackConnected', 'blackDisconnectedAt', 'updatedAt'])
+          )
+          || (
+            existing().status == 'playing'
+            && existing().whiteUid == request.auth.uid
+            && incoming().status == 'finished'
+            && incoming().endReason == 'abandonment'
+            && incoming().winnerColor == 'b'
+            && incoming().defeatedColor == 'w'
+            && incoming().whiteConnected == false
+            && incoming().whiteDisconnectedAt > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteConnected', 'whiteDisconnectedAt', 'status', 'endReason', 'winnerColor', 'defeatedColor', 'updatedAt'])
+          )
+          || (
+            existing().status == 'playing'
+            && existing().blackUid == request.auth.uid
+            && incoming().status == 'finished'
+            && incoming().endReason == 'abandonment'
+            && incoming().winnerColor == 'w'
+            && incoming().defeatedColor == 'b'
+            && incoming().blackConnected == false
+            && incoming().blackDisconnectedAt > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackConnected', 'blackDisconnectedAt', 'status', 'endReason', 'winnerColor', 'defeatedColor', 'updatedAt'])
+          )
+        );
+    }
+
+    // Action 5: Connected seated player finalizes abandonment after opponent disconnects
+    function isAbandonmentClaimAction() {
+      return existing().status == 'playing'
+        && incoming().status == 'finished'
+        && incoming().endReason == 'abandonment'
+        && (
+          (existing().whiteUid == request.auth.uid && existing().whiteConnected == true && existing().blackConnected == false && incoming().winnerColor == 'w' && incoming().defeatedColor == 'b')
+          || (existing().blackUid == request.auth.uid && existing().blackConnected == true && existing().whiteConnected == false && incoming().winnerColor == 'b' && incoming().defeatedColor == 'w')
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endReason', 'winnerColor', 'defeatedColor', 'updatedAt']);
+    }
+
+    // Action 6: Seated player requests rematch after finished game (terminal outcome stays locked)
+    function isRequestRematchAction() {
+      return existing().status == 'finished'
+        && isSeatedPlayer()
+        && (
+          (existing().whiteUid == request.auth.uid && incoming().whiteRematch == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteRematch', 'updatedAt']))
+          || (existing().blackUid == request.auth.uid && incoming().blackRematch == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackRematch', 'updatedAt']))
+        );
+    }
+
+    // Action 7: Second player agrees to rematch, resetting board atomically with resetCount + 1
+    function isAcceptRematchAction() {
+      return existing().status == 'finished'
+        && (
+          (existing().whiteUid == request.auth.uid && existing().blackRematch == true)
+          || (existing().blackUid == request.auth.uid && existing().whiteRematch == true)
+        )
+        && incoming().status == 'playing'
+        && incoming().turn == 'w'
+        && incoming().moves.size() == 0
+        && incoming().resetCount == existing().resetCount + 1
+        && incoming().endReason == ''
+        && incoming().winnerColor == ''
+        && incoming().defeatedColor == ''
+        && incoming().whiteRematch == false
+        && incoming().blackRematch == false
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'turn',
+          'moves',
+          'resetCount',
+          'endReason',
+          'winnerColor',
+          'defeatedColor',
+          'whiteRematch',
+          'blackRematch',
+          'updatedAt'
+        ]);
+    }
+
+    // =========================================================================
+    // Collection: /rooms/{roomCode}
+    // =========================================================================
+    match /rooms/{roomCode} {
+      // Strictly forbid listing/scraping private rooms
+      allow list: if false;
+
+      // Single-room lookup by exact valid room code for verified users:
+      // allowed if room doesn't exist yet (code check), is waiting for opponent, or caller is seated.
+      allow get: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && (
+          resource == null
+          || existing().status == 'waiting'
+          || existing().whiteUid == request.auth.uid
+          || existing().blackUid == request.auth.uid
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidInitialCreate(incoming(), roomCode);
+
+      allow update: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidChessRoom(incoming(), roomCode)
+        && incoming().hostUid == existing().hostUid
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isJoinOpenSeatAction()
+          || isPlayMoveAction()
+          || isResignAction()
+          || isSelfPresenceOrLeaveAction()
+          || isAbandonmentClaimAction()
+          || isRequestRematchAction()
+          || isAcceptRematchAction()
+        );
+
+      // Only the host can delete an unoccupied waiting room when leaving
+      allow delete: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && existing().hostUid == request.auth.uid
+        && existing().status == 'waiting'
+        && (existing().whiteUid == '' || existing().blackUid == '');
+    }
+  }
+}

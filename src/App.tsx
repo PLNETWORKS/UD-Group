@@ -18,9 +18,11 @@ import {
   MatchPerformanceRecord,
   PerformanceRankKey,
 } from './gameRating';
+import { onAuthStateChanged } from 'firebase/auth';
 import { UserManualModal } from './UserManualModal';
-import { OnlineRoomModal } from './OnlineRoomModal';
+import { OnlineAuthUser, OnlineRoomModal } from './OnlineRoomModal';
 import { VisualThemeModal } from './VisualThemeModal';
+import { auth, signInWithGooglePopup, signOutFromFirebase } from './firebaseClient';
 import {
   BoardDesignId,
   DEFAULT_BOARD_DESIGN,
@@ -242,6 +244,10 @@ export default function App() {
   const [onlineSession, setOnlineSession] = useState<OnlineSessionState>(() =>
     getMultiplayerService().getState()
   );
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<OnlineAuthUser | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [matchHistoryOpen, setMatchHistoryOpen] = useState(false);
   const [matchHistory, setMatchHistory] = useState<MatchPerformanceRecord[]>(() =>
@@ -275,6 +281,19 @@ export default function App() {
     const mp = getMultiplayerService();
     const unsubMp = mp.subscribe((nextSession) => {
       setOnlineSession(nextSession);
+    });
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      setAuthReady(true);
+      if (fbUser && fbUser.emailVerified) {
+        setAuthUser({
+          uid: fbUser.uid,
+          displayName: fbUser.displayName,
+          email: fbUser.email,
+        });
+        setAuthError(null);
+      } else {
+        setAuthUser(null);
+      }
     });
     const onHudSync = (ev: Event) => {
       const detail = (ev as CustomEvent<HudSyncState>).detail;
@@ -320,6 +339,7 @@ export default function App() {
     return () => {
       unsub();
       unsubMp();
+      unsubAuth();
       window.removeEventListener('stephen-chess-hud-sync', onHudSync);
     };
   }, []);
@@ -471,6 +491,30 @@ export default function App() {
       win.stephenChess.resignOnlineMatch();
     } else {
       getMultiplayerService().resign();
+    }
+  };
+
+  const handleSignInGoogle = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    getMultiplayerService().clearError();
+    try {
+      await signInWithGooglePopup();
+    } catch {
+      setAuthError(getTranslations(lang).online.authErrorPopup);
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      handleLeaveOnlineRoom();
+      await signOutFromFirebase();
+    } finally {
+      setAuthBusy(false);
     }
   };
 
@@ -1059,14 +1103,23 @@ export default function App() {
         open={onlineModalOpen}
         lang={lang}
         session={onlineSession}
+        authReady={authReady}
+        authUser={authUser}
+        authBusy={authBusy}
+        authError={authError}
         initialRoomCode={urlRoomCode}
         onClose={() => setOnlineModalOpen(false)}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOut={handleSignOut}
         onCreateRoom={handleCreateOnlineRoom}
         onJoinRoom={handleJoinOnlineRoom}
         onLeaveRoom={handleLeaveOnlineRoom}
         onResign={handleResignOnline}
         onRequestRematch={handleRematchOnline}
-        onClearError={() => getMultiplayerService().clearError()}
+        onClearError={() => {
+          setAuthError(null);
+          getMultiplayerService().clearError();
+        }}
       />
 
       <VisualThemeModal

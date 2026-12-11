@@ -250,6 +250,14 @@ export interface TranslationBundle {
     modeBadgeOnline: (code: string, side: 'w' | 'b') => string;
     ratingOpponentLabel: string;
     ratingOpponentOnlineValue: string;
+    authChecking: string;
+    authTitle: string;
+    authDesc: string;
+    authGoogleBtn: string;
+    authSigningInBtn: string;
+    authSignedInLabel: string;
+    authSignOutBtn: string;
+    authErrorPopup: string;
     errors: {
       ROOM_NOT_FOUND: string;
       ROOM_FULL: string;
@@ -260,6 +268,8 @@ export interface TranslationBundle {
       GAME_ALREADY_OVER: string;
       CONNECTION_LOST: string;
       SERVER_BUSY: string;
+      FIREBASE_NOT_CONFIGURED: string;
+      AUTH_REQUIRED: string;
       UNKNOWN: string;
     };
   };
@@ -654,6 +664,16 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         `${code.replace('SANTUARIO-', '')} · ${side === 'w' ? 'Blancas' : 'Negras'}`,
       ratingOpponentLabel: 'Rival',
       ratingOpponentOnlineValue: 'Online 1v1',
+      authChecking: 'Verificando sesión del Santuario...',
+      authTitle: 'Inicia sesión para jugar Online 1v1',
+      authDesc:
+        'Conéctate con tu cuenta de Google para crear o unirte a salas privadas sincronizadas en tiempo real con Firestore.',
+      authGoogleBtn: 'Iniciar sesión con Google',
+      authSigningInBtn: 'Conectando...',
+      authSignedInLabel: 'Sesión activa',
+      authSignOutBtn: 'Cerrar sesión',
+      authErrorPopup:
+        'No se pudo completar el inicio de sesión con Google. Comprueba que la ventana emergente no haya sido bloqueada.',
       errors: {
         ROOM_NOT_FOUND: 'La sala indicada no existe o ya ha expirado.',
         ROOM_FULL: 'Esta sala ya cuenta con los 2 jugadores.',
@@ -663,7 +683,10 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         ILLEGAL_MOVE: 'Movimiento rechazado por validación del servidor.',
         GAME_ALREADY_OVER: 'La partida en esta sala ya ha concluido.',
         CONNECTION_LOST: 'No se pudo conectar con la sala. Comprueba tu conexión.',
-        SERVER_BUSY: 'El servidor de salas está al límite. Inténtalo de nuevo en unos momentos.',
+        SERVER_BUSY: 'No se pudo asignar un código de sala libre. Inténtalo de nuevo.',
+        FIREBASE_NOT_CONFIGURED:
+          'El modo Online 1v1 requiere configurar las variables VITE_FIREBASE_* de Firebase Firestore.',
+        AUTH_REQUIRED: 'Inicia sesión con Google para crear o unirte a una sala privada.',
         UNKNOWN: 'Ha ocurrido un error de red inesperado.',
       },
     },
@@ -1675,6 +1698,16 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         `${code.replace('SANTUARIO-', '')} · ${side === 'w' ? 'Blanques' : 'Negres'}`,
       ratingOpponentLabel: 'Rival',
       ratingOpponentOnlineValue: 'Online 1v1',
+      authChecking: 'Verificant la sessió del Santuari...',
+      authTitle: 'Inicia sessió per jugar Online 1v1',
+      authDesc:
+        'Connecta’t amb el teu compte de Google per crear o unir-te a sales privades sincronitzades en temps real amb Firestore.',
+      authGoogleBtn: 'Inicia sessió amb Google',
+      authSigningInBtn: 'Connectant...',
+      authSignedInLabel: 'Sessió activa',
+      authSignOutBtn: 'Tanca la sessió',
+      authErrorPopup:
+        'No s’ha pogut completar l’inici de sessió amb Google. Revisa que la finestra emergent no estigui bloquejada.',
       errors: {
         ROOM_NOT_FOUND: 'La sala indicada no existeix o ja ha expirat.',
         ROOM_FULL: 'Aquesta sala ja té els 2 jugadors.',
@@ -1684,7 +1717,10 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         ILLEGAL_MOVE: 'Moviment rebutjat per la validació del servidor.',
         GAME_ALREADY_OVER: 'La partida en aquesta sala ja ha conclòs.',
         CONNECTION_LOST: 'No s’ha pogut connectar amb la sala. Revisa la teva connexió.',
-        SERVER_BUSY: 'El servidor de sales està al límit. Torna-ho a provar d’aquí a uns instants.',
+        SERVER_BUSY: 'No s’ha pogut assignar un codi de sala lliure. Torna-ho a provar.',
+        FIREBASE_NOT_CONFIGURED:
+          'El mode Online 1v1 requereix configurar les variables VITE_FIREBASE_* de Firebase Firestore.',
+        AUTH_REQUIRED: 'Inicia sessió amb Google per crear o unir-te a una sala privada.',
         UNKNOWN: 'S’ha produït un error de xarxa inesperat.',
       },
     },
@@ -2695,6 +2731,16 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         `${code.replace('SANTUARIO-', '')} · ${side === 'w' ? 'White' : 'Black'}`,
       ratingOpponentLabel: 'Opponent',
       ratingOpponentOnlineValue: 'Online 1v1',
+      authChecking: 'Checking Sanctum session...',
+      authTitle: 'Sign in to play Online 1v1',
+      authDesc:
+        'Sign in with your Google account to create or join private rooms synced in real time with Firestore.',
+      authGoogleBtn: 'Sign in with Google',
+      authSigningInBtn: 'Signing in...',
+      authSignedInLabel: 'Signed in as',
+      authSignOutBtn: 'Sign out',
+      authErrorPopup:
+        'Could not complete Google sign-in. Make sure pop-ups are allowed and try again.',
       errors: {
         ROOM_NOT_FOUND: 'That room code does not exist or has expired.',
         ROOM_FULL: 'This room already has 2 players.',
@@ -2704,7 +2750,10 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         ILLEGAL_MOVE: 'Move rejected by server rules validation.',
         GAME_ALREADY_OVER: 'The match in this room has already ended.',
         CONNECTION_LOST: 'Could not reach the room server. Check your connection.',
-        SERVER_BUSY: 'The room server is currently full. Please try again shortly.',
+        SERVER_BUSY: 'Could not allocate a free room code. Please try again shortly.',
+        FIREBASE_NOT_CONFIGURED:
+          'Online 1v1 requires configuring the VITE_FIREBASE_* environment variables for Firebase Firestore.',
+        AUTH_REQUIRED: 'Sign in with Google to create or join a private room.',
         UNKNOWN: 'An unexpected network error occurred.',
       },
     },

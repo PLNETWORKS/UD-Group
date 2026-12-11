@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "ChessRoom": {
+      "title": "ChessRoom",
+      "description": "Authoritative real-time 1v1 private chess room state synchronized between two authenticated players via Firestore.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Unique human-readable room code matching the document ID.",
+          "minLength": 13,
+          "maxLength": 16,
+          "pattern": "^SANTUARIO-[A-Z0-9]{3,6}$"
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID of the player who created the room.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle phase of the private chess match.",
+          "enum": ["waiting", "playing", "finished"],
+          "maxLength": 16
+        },
+        "turn": {
+          "type": "string",
+          "description": "Side whose turn it currently is.",
+          "enum": ["w", "b"],
+          "maxLength": 2
+        },
+        "whiteUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the White player, or empty string if seat is open.",
+          "maxLength": 128
+        },
+        "blackUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Black player, or empty string if seat is open.",
+          "maxLength": 128
+        },
+        "whiteConnected": {
+          "type": "boolean",
+          "description": "Live connection indicator for the White player."
+        },
+        "blackConnected": {
+          "type": "boolean",
+          "description": "Live connection indicator for the Black player."
+        },
+        "whiteDisconnectedAt": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp when White disconnected, or 0 when connected."
+        },
+        "blackDisconnectedAt": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp when Black disconnected, or 0 when connected."
+        },
+        "whiteRematch": {
+          "type": "boolean",
+          "description": "Whether the White player requested a rematch after a finished game."
+        },
+        "blackRematch": {
+          "type": "boolean",
+          "description": "Whether the Black player requested a rematch after a finished game."
+        },
+        "moves": {
+          "type": "array",
+          "description": "Ordered bounded list (max 400) of validated move records for the current match."
+        },
+        "resetCount": {
+          "type": "number",
+          "description": "Monotonically increasing counter incremented on each agreed rematch."
+        },
+        "endReason": {
+          "type": "string",
+          "description": "Match conclusion reason when finished, or empty string while active.",
+          "enum": ["", "checkmate", "stalemate", "draw", "resignation", "abandonment"],
+          "maxLength": 20
+        },
+        "winnerColor": {
+          "type": "string",
+          "description": "Winning side color when finished, or empty string on draw/active match.",
+          "enum": ["", "w", "b"],
+          "maxLength": 2
+        },
+        "defeatedColor": {
+          "type": "string",
+          "description": "Defeated side color when finished, or empty string on draw/active match.",
+          "enum": ["", "w", "b"],
+          "maxLength": 2
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp recorded when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp recorded on every state mutation."
+        }
+      },
+      "required": [
+        "code",
+        "hostUid",
+        "status",
+        "turn",
+        "whiteUid",
+        "blackUid",
+        "whiteConnected",
+        "blackConnected",
+        "whiteDisconnectedAt",
+        "blackDisconnectedAt",
+        "whiteRematch",
+        "blackRematch",
+        "moves",
+        "resetCount",
+        "endReason",
+        "winnerColor",
+        "defeatedColor",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/ChessRoom"
+      },
+      "description": "Private 1v1 chess match room keyed by its SANTUARIO-XXX room code."
+    }
+  }
+}
